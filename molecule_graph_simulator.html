@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>분자 구조 분석 시뮬레이터</title>
+<style>
+:root{--bg:#f4f7fb;--panel:#fff;--ink:#172033;--muted:#64748b;--line:#e5eaf2;--blue:#2563eb;--teal:#0f9d83;--red:#e05252;--shadow:0 10px 30px rgba(26,43,72,.07)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"Noto Sans KR",system-ui,sans-serif}
+header{padding:25px 5vw 20px;background:linear-gradient(120deg,#142b50,#245b83);color:white}
+header .eyebrow{font-size:12px;letter-spacing:.12em;color:#b8d8f2;font-weight:700}
+h1{font-size:clamp(23px,4vw,34px);margin:7px 0 5px}
+header p{margin:0;color:#d7e7f5;font-size:14px}
+main{max-width:1200px;margin:24px auto;padding:0 18px 40px}
+.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+select,button{font:inherit;border-radius:10px;border:1px solid var(--line);padding:10px 13px;background:white;color:var(--ink)}
+button{cursor:pointer;font-weight:650;transition:.15s}
+button:hover{transform:translateY(-1px);box-shadow:0 5px 12px #1b35501a}
+button.primary{background:var(--blue);border-color:var(--blue);color:white}
+button.soft{background:#eef4ff;color:#1e50a5;border-color:#d9e5ff}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:17px;box-shadow:var(--shadow);overflow:hidden}
+.panel-head{padding:17px 19px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:center}
+.panel-head h2{font-size:16px;margin:0}
+.panel-head span{font-size:12px;color:var(--muted)}
+.canvas-wrap{padding:12px}
+svg{width:100%;height:330px;display:block;background:#fbfcfe;border:1px solid #edf1f6;border-radius:12px}
+.atom{cursor:pointer;stroke:white;stroke-width:2.5}
+.atom-label{font-size:12px;font-weight:800;fill:white;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.atom.selected{stroke:#f5b942;stroke-width:5}
+.bond{stroke:#718096;stroke-width:5;stroke-linecap:round;cursor:pointer}
+.bond:hover{stroke:var(--blue);stroke-width:8}
+.bond.broken{stroke:var(--red);stroke-width:3;stroke-dasharray:7 6;opacity:.9}
+.graph-edge{stroke:#93a4b8;stroke-width:3;stroke-linecap:round}
+.graph-edge.broken{stroke:var(--red);stroke-width:2;stroke-dasharray:5 5}
+.graph-node{fill:#2563eb;stroke:white;stroke-width:3}
+.graph-node.selected{fill:#e59b24}
+.legend{display:flex;gap:13px;flex-wrap:wrap;padding:10px 4px 2px;font-size:12px;color:var(--muted)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.controls{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 16px}
+.info{margin-top:16px;display:grid;grid-template-columns:1.2fr 1fr;gap:16px}
+.result{padding:17px 19px}
+.result h3{margin:0 0 12px;font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.stat{background:#f6f8fc;border-radius:11px;padding:12px}
+.stat b{display:block;font-size:23px;color:#1d4e89}
+.stat small{color:var(--muted);font-size:11px}
+.output{font-size:13px;line-height:1.7;color:#334155}
+.pill{display:inline-block;border-radius:30px;padding:4px 9px;font-size:11px;background:#edf4ff;color:#2455a0;margin:2px}
+.note{font-size:12px;color:var(--muted);line-height:1.65;margin:13px 2px 0}
+.status{font-size:12px;color:var(--muted);padding:0 18px 15px}
+@media(max-width:780px){.grid,.info{grid-template-columns:1fr}svg{height:290px}.stats{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<header>
+ <div class="eyebrow">CHEMISTRY × COMPUTER SCIENCE</div>
+ <h1>분자 구조 분석 시뮬레이터</h1>
+ <p>분자 구조를 그래프로 표현하고, 결합 변화에 따른 연결 관계를 분석합니다.</p>
+</header>
+<main>
+ <div class="toolbar">
+  <label for="molecule"><b>분자 선택</b></label>
+  <select id="molecule">
+   <option value="methane">메테인 (CH₄)</option>
+   <option value="ethane" selected>에탄 (C₂H₆)</option>
+   <option value="benzene">벤젠 (C₆H₆)</option>
+  </select>
+  <button class="soft" id="reset">초기 구조로 되돌리기</button>
+  <span style="font-size:12px;color:#64748b">결합선을 클릭하면 해당 결합을 끊거나 복원할 수 있어요.</span>
+ </div>
+ <div class="grid">
+  <section class="panel">
+   <div class="panel-head"><h2>① 분자 구조 시각화</h2><span>원자 · 결합 모형</span></div>
+   <div class="canvas-wrap">
+    <svg id="moleculeView" viewBox="0 0 500 330" role="img" aria-label="분자 구조"></svg>
+    <div class="legend">
+     <span><i class="dot" style="background:#2563eb"></i>탄소(C)</span>
+     <span><i class="dot" style="background:#e05252"></i>수소(H)</span>
+     <span><i class="dot" style="background:#e05252;border:2px dashed #a52d2d"></i>끊어진 결합</span>
+    </div>
+   </div>
+   <div class="controls">
+    <button class="soft" id="restoreAll">모든 결합 복원</button>
+    <button class="soft" id="clearSelection">원자 선택 해제</button>
+   </div>
+   <div class="status" id="moleculeStatus">결합선을 선택해 구조 변화를 확인하세요.</div>
+  </section>
+  <section class="panel">
+   <div class="panel-head"><h2>② 그래프 자료구조</h2><span>정점(Vertex) · 간선(Edge)</span></div>
+   <div class="canvas-wrap">
+    <svg id="graphView" viewBox="0 0 500 330" role="img" aria-label="분자 그래프"></svg>
+    <div class="legend">
+     <span><i class="dot" style="background:#2563eb"></i>정점: 원자</span>
+     <span><i class="dot" style="background:#93a4b8"></i>간선: 결합</span>
+     <span><i class="dot" style="background:#e59b24"></i>선택한 원자</span>
+    </div>
+   </div>
+   <div class="controls">
+    <label style="font-size:13px;align-self:center" for="startAtom">탐색 시작 원자</label>
+    <select id="startAtom"></select>
+    <button class="primary" id="runDFS">DFS 탐색</button>
+    <button class="primary" id="runBFS">BFS 탐색</button>
+   </div>
+   <div class="status" id="graphStatus">DFS 또는 BFS를 실행하면 방문 순서가 표시됩니다.</div>
+  </section>
+ </div>
+ <div class="info">
+  <section class="panel result">
+   <h3>③ 연결 관계 분석 결과</h3>
+   <div class="stats">
+    <div class="stat"><b id="atomCount">8</b><small>원자(정점) 수</small></div>
+    <div class="stat"><b id="bondCount">7</b><small>현재 결합(간선) 수</small></div>
+    <div class="stat"><b id="componentCount">1</b><small>연결 요소 수</small></div>
+   </div>
+   <p class="output" id="componentText" style="margin:13px 0 0">연결 요소를 계산하고 있습니다.</p>
+  </section>
+  <section class="panel result">
+   <h3>④ 알고리즘의 역할</h3>
+   <div class="output">
+    <b>DFS</b>는 한 경로를 깊게 따라가며 연결된 원자들을 탐색합니다.<br>
+    <b>BFS</b>는 시작 원자와 가까운 원자부터 탐색합니다. 가중치가 없는 그래프에서 두 원자 사이의 최단 결합 경로도 찾을 수 있습니다.
+    <p style="margin-bottom:0;color:#64748b">두 알고리즘은 결합을 바꾸는 것이 아니라, 현재 그래프의 연결 상태를 분석합니다.</p>
+   </div>
+  </section>
+ </div>
+ <p class="note">※ 교육용 연결 구조 모델입니다. 결합선을 끊는 동작은 그래프에서 간선을 제거하는 것을 뜻하며, 실제 화학 반응의 발생 조건이나 반응 생성물을 예측하지는 않습니다. 화면의 원자 배치는 구조를 설명하기 위한 2차원 모식도입니다.</p>
+</main>
+<script>
+const NS="http://www.w3.org/2000/svg";
+const molecules={
+ methane:{name:"메테인",atoms:[
+  ["C",250,165],["H",250,65],["H",350,165],["H",250,265],["H",150,165]
+ ],bonds:[[0,1],[0,2],[0,3],[0,4]]},
+ ethane:{name:"에탄",atoms:[
+  ["C",190,165],["C",310,165],
+  ["H",145,85],["H",145,245],["H",355,85],["H",355,245],["H",190,265],["H",310,65]
+ ],bonds:[[0,1],[0,2],[0,3],[0,6],[1,4],[1,5],[1,7]]},
+ benzene:{name:"벤젠",atoms:[
+  ["C",250,55],["C",335,105],["C",335,205],["C",250,255],["C",165,205],["C",165,105],
+  ["H",250,15],["H",390,80],["H",390,230],["H",250,295],["H",110,230],["H",110,80]
+ ],bonds:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,0],[0,6],[1,7],[2,8],[3,9],[4,10],[5,11]]}
+};
+let current="ethane", broken=new Set(), selected=-1, lastVisited=[];
+const $=id=>document.getElementById(id);
+function key(a,b){return a<b?`${a}-${b}`:`${b}-${a}`}
+function el(tag,attrs={},text=""){const e=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));if(text)e.textContent=text;return e}
+function model(){return molecules[current]}
+function adjacency(){
+ const a=model().atoms.map(()=>[]);
+ model().bonds.forEach(([u,v])=>{if(!broken.has(key(u,v))){a[u].push(v);a[v].push(u)}});
+ return a;
+}
+function components(){
+ const adj=adjacency(),seen=new Set(),groups=[];
+ for(let i=0;i<adj.length;i++)if(!seen.has(i)){
+  const stack=[i],group=[];seen.add(i);
+  while(stack.length){const u=stack.pop();group.push(u);adj[u].forEach(v=>{if(!seen.has(v)){seen.add(v);stack.push(v)}})}
+  groups.push(group);
+ }
+ return groups;
+}
+function drawMolecule(){
+ const svg=$("moleculeView");svg.innerHTML="";
+ const m=model();
+ m.bonds.forEach(([u,v])=>{
+  const A=m.atoms[u],B=m.atoms[v],isBroken=broken.has(key(u,v));
+  const line=el("line",{x1:A[1],y1:A[2],x2:B[1],y2:B[2],class:"bond"+(isBroken?" broken":""),"stroke-width":isBroken?3:5});
+  line.addEventListener("click",()=>{const k=key(u,v);broken.has(k)?broken.delete(k):broken.add(k);lastVisited=[];update()});
+  line.append(el("title",{},`${A[0]}${u+1} - ${B[0]}${v+1}: 클릭하여 결합 상태 변경`));svg.append(line);
+ });
+ m.atoms.forEach(([type,x,y],i)=>{
+  const g=el("g",{});
+  const c=el("circle",{cx:x,cy:y,r:19,fill:type==="C"?"#2563eb":"#e05252",class:"atom"+(selected===i?" selected":"")});
+  c.addEventListener("click",()=>{selected=selected===i?-1:i;update()});
+  g.append(c,el("text",{x,y,class:"atom-label"},type+(i+1)));
+  g.append(el("title",{},`원자 ${i+1}: ${type}`));svg.append(g);
+ });
+}
+function graphPositions(){
+ const n=model().atoms.length,positions=[];
+ if(n===8 && current==="ethane")return [[110,165],[390,165],[65,70],[65,260],[435,70],[435,260],[110,285],[390,45]];
+ if(current==="methane")return [[250,165],[250,65],[350,165],[250,265],[150,165]];
+ if(current==="benzene"){
+  for(let i=0;i<6;i++){let a=-Math.PI/2+i*Math.PI/3;positions.push([250+105*Math.cos(a),165+105*Math.sin(a)])}
+  for(let i=0;i<6;i++){let a=-Math.PI/2+i*Math.PI/3;positions.push([250+165*Math.cos(a),165+165*Math.sin(a)])}
+  return positions;
+ }
+ return positions;
+}
+function drawGraph(){
+ const svg=$("graphView");svg.innerHTML="";const m=model(),pos=graphPositions();
+ m.bonds.forEach(([u,v])=>{
+  const line=el("line",{x1:pos[u][0],y1:pos[u][1],x2:pos[v][0],y2:pos[v][1],class:"graph-edge"+(broken.has(key(u,v))?" broken":"")});
+  svg.append(line);
+ });
+ pos.forEach(([x,y],i)=>{
+  const g=el("g",{}),c=el("circle",{cx:x,cy:y,r:17,class:"graph-node"+(selected===i?" selected":"")});
+  c.addEventListener("click",()=>{selected=selected===i?-1:i;update()});
+  g.append(c,el("text",{x,y,class:"atom-label"},model().atoms[i][0]+(i+1)));svg.append(g);
+ });
+ if(lastVisited.length){
+  const t=el("text",{x:250,y:315,"text-anchor":"middle",fill:"#0f766e","font-size":"12","font-weight":"700"},"탐색 순서: "+lastVisited.map(i=>model().atoms[i][0]+(i+1)).join(" → "));
+  svg.append(t);
+ }
+}
+function updateSelect(){
+ const s=$("startAtom"),old=Number(s.value);s.innerHTML="";
+ model().atoms.forEach(([type],i)=>{const o=document.createElement("option");o.value=i;o.textContent=`${type}${i+1}`;s.append(o)});
+ s.value=String(Math.min(Number.isFinite(old)?old:0,model().atoms.length-1));
+}
+function updateResults(){
+ const groups=components(),m=model(),active=m.bonds.length-broken.size;
+ $("atomCount").textContent=m.atoms.length;$("bondCount").textContent=active;$("componentCount").textContent=groups.length;
+ $("componentText").innerHTML=groups.map((g,i)=>`<span class="pill">연결 요소 ${i+1}: ${g.map(v=>m.atoms[v][0]+(v+1)).join(", ")}</span>`).join(" ");
+ $("moleculeStatus").textContent=broken.size?`현재 끊어진 결합: ${broken.size}개 · 결합선을 다시 클릭하면 복원됩니다.`:"현재 모든 결합이 연결된 초기 구조입니다.";
+}
+function update(){drawMolecule();drawGraph();updateSelect();updateResults()}
+function traverse(kind){
+ const adj=adjacency(),start=Number($("startAtom").value),seen=new Set([start]),order=[];
+ if(kind==="DFS"){
+  const stack=[start];while(stack.length){const u=stack.pop();order.push(u);[...adj[u]].reverse().forEach(v=>{if(!seen.has(v)){seen.add(v);stack.push(v)}})}
+ }else{
+  const q=[start];while(q.length){const u=q.shift();order.push(u);adj[u].forEach(v=>{if(!seen.has(v)){seen.add(v);q.push(v)}})}
+ }
+ lastVisited=order;drawGraph();
+ $("graphStatus").textContent=`${kind} 방문 순서: ${order.map(i=>model().atoms[i][0]+(i+1)).join(" → ")} · ${order.length}개 원자 탐색`;
+}
+$("molecule").addEventListener("change",e=>{current=e.target.value;broken.clear();selected=-1;lastVisited=[];update();$("graphStatus").textContent="분자를 선택했습니다. DFS 또는 BFS를 실행해 보세요."});
+$("reset").addEventListener("click",()=>{broken.clear();selected=-1;lastVisited=[];update();$("graphStatus").textContent="초기 구조로 되돌렸습니다."});
+$("restoreAll").addEventListener("click",()=>{broken.clear();lastVisited=[];update()});
+$("clearSelection").addEventListener("click",()=>{selected=-1;update()});
+$("runDFS").addEventListener("click",()=>traverse("DFS"));
+$("runBFS").addEventListener("click",()=>traverse("BFS"));
+update();
+</script>
+</body>
+</html>
